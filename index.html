@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#12243a">
+<meta name="description" content="RutaControl - Gestión de transporte tercerizado">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icons/icon-192.png">
+<title>RutaControl</title>
+<style>
+:root{--navy:#12243a;--blue:#2563eb;--bg:#f3f6fa;--card:#fff;--muted:#64748b;--line:#e2e8f0;--green:#0f9f6e;--orange:#d97706;--red:#dc2626}
+*{box-sizing:border-box}body{margin:0;font-family:Inter,system-ui,-apple-system,Segoe UI,sans-serif;background:var(--bg);color:#172033}
+header{background:var(--navy);color:white;padding:18px 18px 16px;position:sticky;top:0;z-index:4;box-shadow:0 2px 10px #10223822}
+.brand{display:flex;align-items:center;gap:10px;font-weight:800;font-size:20px}.brand-mark{background:#2f80ed;border-radius:11px;padding:8px;font-size:19px}
+.header-sub{font-size:12px;color:#bdc9d8;margin:4px 0 0 44px}
+main{max-width:1100px;margin:auto;padding:18px 15px 100px}
+.tabs{display:flex;gap:7px;overflow:auto;padding:12px 0 15px;position:sticky;top:70px;background:var(--bg);z-index:3}
+.tabs button{white-space:nowrap;border:1px solid var(--line);background:white;color:#334155;padding:9px 13px;border-radius:10px;font-weight:650}
+.tabs button.active{background:var(--navy);color:white;border-color:var(--navy)}
+h1{font-size:24px;margin:10px 0 4px}h2{font-size:17px;margin:0 0 13px}.muted{color:var(--muted);font-size:13px}
+.grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:18px 0}
+.stat,.card{background:var(--card);border:1px solid var(--line);border-radius:15px;padding:15px;box-shadow:0 2px 7px #0f172a08}
+.stat .num{font-size:25px;font-weight:800;margin-top:8px}.stat .label{font-size:12px;color:var(--muted)}
+.section{margin:16px 0}.row{display:flex;align-items:center;justify-content:space-between;gap:10px}.btn{border:0;background:var(--blue);color:white;border-radius:10px;padding:10px 14px;font-weight:700;cursor:pointer}.btn.secondary{background:#eaf0f8;color:#1e293b}.btn.danger{background:#fee2e2;color:#991b1b}.btn.small{padding:7px 10px;font-size:12px}
+input,select,textarea{width:100%;border:1px solid #cbd5e1;border-radius:9px;padding:11px;font:inherit;background:white;color:#172033}
+label{font-size:12px;font-weight:700;color:#475569;display:block;margin:10px 0 5px}
+.formgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.tablewrap{overflow:auto}table{border-collapse:collapse;width:100%;font-size:13px;min-width:600px}th,td{text-align:left;padding:11px 9px;border-bottom:1px solid var(--line)}th{color:var(--muted);font-size:11px;text-transform:uppercase}
+.pill{display:inline-block;padding:4px 8px;border-radius:30px;background:#e2e8f0;font-size:11px;font-weight:700}.pill.ok{background:#dcfce7;color:#166534}.pill.wait{background:#fef3c7;color:#92400e}
+.empty{text-align:center;color:var(--muted);padding:25px}.actions{display:flex;gap:6px;flex-wrap:wrap}.hide{display:none!important}
+.notice{background:#eff6ff;border:1px solid #bfdbfe;color:#1e40af;border-radius:12px;padding:12px;font-size:13px;line-height:1.45;margin:12px 0}
+.modal{position:fixed;inset:0;background:#0f172a88;display:flex;align-items:center;justify-content:center;padding:15px;z-index:10}
+.modalbox{background:white;border-radius:17px;padding:19px;width:min(560px,100%);max-height:90vh;overflow:auto}
+footer{position:fixed;bottom:0;left:0;right:0;background:white;border-top:1px solid var(--line);padding:9px 14px calc(9px + env(safe-area-inset-bottom));text-align:center;color:var(--muted);font-size:11px}
+@media(max-width:700px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.formgrid{grid-template-columns:1fr}main{padding-top:10px}.tabs{top:70px}.stat .num{font-size:22px}}
+</style>
+</head>
+<body>
+<header><div class="brand"><span class="brand-mark">↗</span> RutaControl</div><div class="header-sub">GESTIÓN DE TRANSPORTE TERCERIZADO</div></header>
+<main>
+<div class="tabs" id="tabs">
+<button class="active" data-page="inicio">Resumen</button><button data-page="transportistas">Transportistas</button><button data-page="vehiculos">Vehículos</button><button data-page="servicios">Servicios</button><button data-page="paquetes">Paquetes</button><button data-page="liquidaciones">Liquidaciones</button>
+</div>
+<div id="app"></div>
+</main>
+<footer>RutaControl · Prototipo funcional · Datos guardados en este dispositivo</footer>
+<div id="modal" class="modal hide"><div class="modalbox"><div class="row"><h2 id="modalTitle">Nuevo registro</h2><button class="btn secondary small" onclick="closeModal()">Cerrar</button></div><div id="modalBody"></div></div></div>
+<script>
+const KEY='rutacontrol_v1';
+const initial={transportistas:[],vehiculos:[],servicios:[],paquetes:[],liquidaciones:[]};
+let db=JSON.parse(localStorage.getItem(KEY)||'null')||initial;
+let page='inicio';
+function save(){localStorage.setItem(KEY,JSON.stringify(db));render()}
+function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+function money(n){return '$ '+Number(n||0).toLocaleString('es-UY')}
+function setPage(p){page=p;document.querySelectorAll('.tabs button').forEach(b=>b.classList.toggle('active',b.dataset.page===p));render()}
+document.querySelectorAll('.tabs button').forEach(b=>b.addEventListener('click',()=>setPage(b.dataset.page)));
+function stat(label,num,sub=''){return `<div class="stat"><div class="label">${label}</div><div class="num">${num}</div><div class="muted">${sub}</div></div>`}
+function table(headers,rows){return `<div class="tablewrap"><table><thead><tr>${headers.map(x=>`<th>${x}</th>`).join('')}</tr></thead><tbody>${rows||''}</tbody></table></div>`}
+function rowEmpty(n){return `<tr><td colspan="${n}" class="empty">Todavía no hay registros.</td></tr>`}
+function render(){
+ const el=document.getElementById('app');
+ if(page==='inicio'){
+  const pending=db.servicios.filter(x=>x.estado!=='Entregado').length;
+  const done=db.servicios.filter(x=>x.estado==='Entregado').length;
+  const due=db.liquidaciones.filter(x=>x.estado!=='Pagada').reduce((a,x)=>a+Number(x.importe||0),0);
+  el.innerHTML=`<h1>Panel de control</h1><div class="muted">Resumen de la operación de transporte</div>
+  <div class="notice"><b>Modo de prueba:</b> esta versión guarda los datos en este teléfono. Para trabajar con varias empresas y usuarios reales, falta conectar Supabase y activar permisos seguros.</div>
+  <div class="grid">${stat('Transportistas',db.transportistas.length)}${stat('Vehículos',db.vehiculos.length)}${stat('Servicios pendientes',pending)}${stat('Entregados',done)}</div>
+  <div class="card section"><div class="row"><h2>Liquidaciones pendientes</h2><b>${money(due)}</b></div><div class="muted">Importe registrado pendiente de pago.</div></div>
+  <div class="card section"><div class="row"><h2>Accesos rápidos</h2></div><div class="actions"><button class="btn" onclick="openForm('transportistas')">+ Transportista</button><button class="btn" onclick="openForm('vehiculos')">+ Vehículo</button><button class="btn" onclick="openForm('servicios')">+ Servicio</button><button class="btn secondary" onclick="exportCSV()">Exportar servicios CSV</button></div></div>`;
+ } else if(page==='transportistas'){
+  const rows=db.transportistas.map((x,i)=>`<tr><td><b>${esc(x.nombre)}</b><div class="muted">${esc(x.telefono)}</div></td><td>${esc(x.documento)}</td><td>${esc(x.email)}</td><td>${esc(x.estado)}</td><td><button class="btn danger small" onclick="del('transportistas',${i})">Eliminar</button></td></tr>`).join('');
+  el.innerHTML=`<div class="row"><div><h1>Transportistas</h1><div class="muted">Conductores independientes</div></div><button class="btn" onclick="openForm('transportistas')">+ Agregar</button></div><div class="card section">${table(['Nombre / teléfono','Documento','Correo','Estado',''],rows||rowEmpty(5))}</div>`;
+ } else if(page==='vehiculos'){
+  const rows=db.vehiculos.map((x,i)=>`<tr><td><b>${esc(x.matricula)}</b></td><td>${esc(x.tipo)}</td><td>${esc(x.marca)} ${esc(x.modelo)}</td><td>${esc(x.capacidad)} kg</td><td>${esc(x.conductor||'—')}</td><td><button class="btn danger small" onclick="del('vehiculos',${i})">Eliminar</button></td></tr>`).join('');
+  el.innerHTML=`<div class="row"><div><h1>Vehículos</h1><div class="muted">Flota tercerizada</div></div><button class="btn" onclick="openForm('vehiculos')">+ Agregar</button></div><div class="card section">${table(['Matrícula','Tipo','Vehículo','Capacidad','Transportista',''],rows||rowEmpty(6))}</div>`;
+ } else if(page==='servicios'){
+  const rows=db.servicios.map((x,i)=>`<tr><td><b>${esc(x.codigo)}</b><div class="muted">${esc(x.fecha)}</div></td><td>${esc(x.cliente)}</td><td>${esc(x.origen)} → ${esc(x.destino)}</td><td>${esc(x.transportista)}</td><td><span class="pill ${x.estado==='Entregado'?'ok':'wait'}">${esc(x.estado)}</span></td><td>${money(x.tarifa)}</td><td><div class="actions"><button class="btn secondary small" onclick="cycleService(${i})">Cambiar estado</button><button class="btn danger small" onclick="del('servicios',${i})">Eliminar</button></div></td></tr>`).join('');
+  el.innerHTML=`<div class="row"><div><h1>Servicios</h1><div class="muted">Asignación y seguimiento de trabajos</div></div><button class="btn" onclick="openForm('servicios')">+ Crear servicio</button></div><div class="card section">${table(['Código / fecha','Cliente','Recorrido','Transportista','Estado','Tarifa','Acciones'],rows||rowEmpty(7))}</div>`;
+ } else if(page==='paquetes'){
+  const rows=db.paquetes.map((x,i)=>`<tr><td><b>${esc(x.codigo)}</b></td><td>${esc(x.destinatario)}</td><td>${esc(x.direccion)}</td><td>${esc(x.servicio||'—')}</td><td><span class="pill ${x.estado==='Entregado'?'ok':'wait'}">${esc(x.estado)}</span></td><td><button class="btn secondary small" onclick="cyclePackage(${i})">Cambiar estado</button> <button class="btn danger small" onclick="del('paquetes',${i})">Eliminar</button></td></tr>`).join('');
+  el.innerHTML=`<div class="row"><div><h1>Paquetes</h1><div class="muted">Mercadería y destinatarios</div></div><button class="btn" onclick="openForm('paquetes')">+ Agregar paquete</button></div><div class="card section">${table(['Código','Destinatario','Dirección','Servicio','Estado','Acciones'],rows||rowEmpty(6))}</div>`;
+ } else if(page==='liquidaciones'){
+  const rows=db.liquidaciones.map((x,i)=>`<tr><td>${esc(x.transportista)}</td><td>${esc(x.periodo)}</td><td>${money(x.importe)}</td><td><span class="pill ${x.estado==='Pagada'?'ok':'wait'}">${esc(x.estado)}</span></td><td><button class="btn secondary small" onclick="pay(${i})">Marcar pagada</button> <button class="btn danger small" onclick="del('liquidaciones',${i})">Eliminar</button></td></tr>`).join('');
+  el.innerHTML=`<div class="row"><div><h1>Liquidaciones</h1><div class="muted">Pagos a transportistas</div></div><button class="btn" onclick="openForm('liquidaciones')">+ Liquidación</button></div><div class="card section">${table(['Transportista','Período','Importe','Estado','Acciones'],rows||rowEmpty(5))}</div>`;
+ }
+}
+function del(t,i){if(confirm('¿Eliminar este registro?')){db[t].splice(i,1);save()}}
+function cycleService(i){let a=['Asignado','En curso','Entregado','Incidencia'];let x=db.servicios[i];x.estado=a[(a.indexOf(x.estado)+1)%a.length];save()}
+function cyclePackage(i){let a=['Pendiente','En reparto','Entregado','No entregado'];let x=db.paquetes[i];x.estado=a[(a.indexOf(x.estado)+1)%a.length];save()}
+function pay(i){db.liquidaciones[i].estado='Pagada';save()}
+function openModal(title,body){document.getElementById('modalTitle').textContent=title;document.getElementById('modalBody').innerHTML=body;document.getElementById('modal').classList.remove('hide')}
+function closeModal(){document.getElementById('modal').classList.add('hide')}
+function field(id,label,type='text',required=true,extra=''){return `<div><label>${label}</label><input id="${id}" type="${type}" ${required?'required':''} ${extra}></div>`}
+function selectField(id,label,opts){return `<div><label>${label}</label><select id="${id}">${opts.map(o=>`<option>${esc(o)}</option>`).join('')}</select></div>`}
+function openForm(t){
+ let title='',body='',fields='';
+ if(t==='transportistas'){title='Nuevo transportista';fields=field('nombre','Nombre completo')+field('telefono','Teléfono','tel')+field('documento','Documento / CI')+field('email','Correo electrónico','email',false)+selectField('estado','Estado',['Activo','Inactivo'])}
+ if(t==='vehiculos'){title='Nuevo vehículo';fields=field('matricula','Matrícula')+selectField('tipo','Tipo',['Furgón','Camioneta','Camión','Moto','Otro'])+field('marca','Marca')+field('modelo','Modelo')+field('capacidad','Capacidad (kg)','number')+selectField('conductor','Transportista',db.transportistas.map(x=>x.nombre).length?db.transportistas.map(x=>x.nombre):['Sin asignar'])}
+ if(t==='servicios'){title='Nuevo servicio';fields=field('codigo','Código de servicio')+field('fecha','Fecha','date')+field('cliente','Cliente')+field('origen','Dirección de origen')+field('destino','Dirección de destino')+selectField('transportista','Transportista',db.transportistas.map(x=>x.nombre).length?db.transportistas.map(x=>x.nombre):['Pendiente de asignar'])+field('tarifa','Tarifa del servicio ($ UYU)','number')+selectField('estado','Estado',['Asignado','En curso','Entregado','Incidencia'])}
+ if(t==='paquetes'){title='Nuevo paquete';fields=field('codigo','Código / etiqueta')+field('destinatario','Destinatario')+field('direccion','Dirección de entrega')+selectField('servicio','Servicio asociado',db.servicios.map(x=>x.codigo).length?db.servicios.map(x=>x.codigo):['Sin servicio'])+selectField('estado','Estado',['Pendiente','En reparto','Entregado','No entregado'])}
+ if(t==='liquidaciones'){title='Nueva liquidación';fields=selectField('transportista','Transportista',db.transportistas.map(x=>x.nombre).length?db.transportistas.map(x=>x.nombre):['Sin asignar'])+field('periodo','Período (ej. 01-15/12/2026)')+field('importe','Importe ($ UYU)','number')+selectField('estado','Estado',['Pendiente','Pagada'])}
+ body=`<form id="recordForm"><div class="formgrid">${fields}</div><div class="actions" style="margin-top:17px"><button class="btn" type="submit">Guardar registro</button><button class="btn secondary" type="button" onclick="closeModal()">Cancelar</button></div></form>`;
+ openModal(title,body);
+ document.getElementById('recordForm').onsubmit=e=>{e.preventDefault();let obj={};document.querySelectorAll('#recordForm input,#recordForm select').forEach(x=>obj[x.id]=x.value);db[t].push(obj);closeModal();save()};
+}
+function exportCSV(){let rows=[['Código','Fecha','Cliente','Origen','Destino','Transportista','Estado','Tarifa'],...db.servicios.map(x=>[x.codigo,x.fecha,x.cliente,x.origen,x.destino,x.transportista,x.estado,x.tarifa])];let csv=rows.map(r=>r.map(v=>'"'+String(v??'').replaceAll('"','""')+'"').join(';')).join('\n');let a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff'+csv],{type:'text/csv;charset=utf-8'}));a.download='rutacontrol-servicios.csv';a.click();URL.revokeObjectURL(a.href)}
+render();
+if('serviceWorker' in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}));
+</script>
+</body></html>
