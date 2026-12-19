@@ -192,18 +192,44 @@ async function scanQrImage(file){
  }
 }
 async function stopQrCamera(){if(qrScanner){try{if(qrScanner.isScanning)await qrScanner.stop();await qrScanner.clear();}catch(e){}qrScanner=null;}}
-function extractQrAddress(raw){
- const text=String(raw||'').trim();if(!text)return '';
- try{const j=JSON.parse(text);for(const k of ['direccion','dirección','address','delivery_address','shipping_address','destination'])if(typeof j[k]==='string')return j[k];}catch(e){}
- try{const u=new URL(text);for(const k of ['address','direccion','delivery_address','destination']){const v=u.searchParams.get(k);if(v)return v;}}catch(e){}
- if(/(calle|av\.?|avenida|ruta|camino|pasaje|bulevar|bvar\.?)/i.test(text)&&/\d/.test(text))return text;
- return '';
+function qrPayloadData(raw){
+ const text=String(raw||'').trim();
+ const result={address:'',recipient:'',code:text,source:'QR genérico'};
+ if(!text)return result;
+ if(/mercadolibre|mercadolivre|mercadoenvios|meli/i.test(text))result.source='Mercado Libre';
+ else if(/temu\.com|temu/i.test(text))result.source='Temu';
+ const addressKeys=['direccion','dirección','address','delivery_address','shipping_address','destination','street_address','full_address','receiver_address','deliveryAddress','shippingAddress'];
+ const recipientKeys=['destinatario','recipient','receiver','consignee','customer_name','recipient_name','receiver_name','full_name'];
+ const codeKeys=['tracking','tracking_number','tracking_id','shipment_id','package_id','barcode','code','codigo','id'];
+ const visit=(obj)=>{
+  if(!obj||typeof obj!=='object')return;
+  for(const [k,v] of Object.entries(obj)){
+   const key=k.toLowerCase();
+   if(typeof v==='string'){
+    if(!result.address&&addressKeys.includes(key)&&v.trim())result.address=v.trim();
+    if(!result.recipient&&recipientKeys.includes(key)&&v.trim())result.recipient=v.trim();
+    if(codeKeys.includes(key)&&v.trim()&&result.code===text)result.code=v.trim();
+   }else if(v&&typeof v==='object')visit(v);
+  }
+ };
+ try{visit(JSON.parse(text));}catch(e){}
+ try{
+  const u=new URL(text);
+  for(const k of addressKeys){const v=u.searchParams.get(k);if(v&&!result.address)result.address=v;}
+  for(const k of recipientKeys){const v=u.searchParams.get(k);if(v&&!result.recipient)result.recipient=v;}
+  for(const k of codeKeys){const v=u.searchParams.get(k);if(v&&result.code===text)result.code=v;}
+  if(/mercadolibre|mercadolivre|mercadoenvios|meli/i.test(u.hostname))result.source='Mercado Libre';
+  if(/(^|\\.)temu\\.com$/i.test(u.hostname))result.source='Temu';
+ }catch(e){}
+ if(!result.address&&/(calle|av\\.?|avenida|ruta|camino|pasaje|bulevar|bvar\\.?)/i.test(text)&&/\\d/.test(text))result.address=text;
+ return result;
 }
+function extractQrAddress(raw){return qrPayloadData(raw).address;}
 async function useQrText(){
  const raw=$('qrManual').value.trim();if(!raw){$('qrStatus').textContent='Escanea un código o pega su contenido.';return;}
- await stopQrCamera();const address=extractQrAddress(raw);closeModal();
- const code=raw.length>70?raw.slice(0,67)+'…':raw;
- openModal('Confirmar paquete',`<div class="notice">Revisa los datos antes de guardar. El QR no siempre contiene una dirección.</div><label>Código / referencia</label><input id="qrCode" value="${esc(code)}"><label>Destinatario (opcional)</label><input id="qrRecipient" placeholder="Nombre del destinatario"><label>Dirección de entrega</label><input id="qrAddress" value="${esc(address)}" placeholder="Ej. Av. 18 de Julio 1234, Montevideo"><label>Contenido original del QR</label><textarea id="qrOriginal" rows="3" readonly>${esc(raw)}</textarea><p class="muted">${address?'Se detectó un posible texto de dirección. Confírmalo antes de guardar.':'No se detectó una dirección. Puedes completarla cuando tengas la etiqueta o los datos del envío.'}</p><button class="btn" type="button" onclick="saveQrPackage()">Guardar paquete</button>`);
+ await stopQrCamera();const parsed=qrPayloadData(raw);closeModal();
+ const code=parsed.code.length>70?parsed.code.slice(0,67)+'…':parsed.code;
+ openModal('Confirmar paquete',`<div class="notice">Formato detectado: <b>${esc(parsed.source)}</b>. Revisa los datos. Algunos QR de Mercado Libre y Temu contienen solo una referencia o enlace, no la dirección de entrega.</div><label>Código / referencia</label><input id="qrCode" value="${esc(code)}"><label>Destinatario (opcional)</label><input id="qrRecipient" value="${esc(parsed.recipient)}" placeholder="Nombre del destinatario"><label>Dirección de entrega</label><input id="qrAddress" value="${esc(parsed.address)}" placeholder="Ej. Av. 18 de Julio 1234, Montevideo"><label>Contenido original del QR</label><textarea id="qrOriginal" rows="3" readonly>${esc(raw)}</textarea><p class="muted">${parsed.address?'Se encontró un posible dato de dirección. Confírmalo antes de guardar.':'El QR no contiene una dirección reconocible. Completa la dirección desde la etiqueta o la información del envío.'}</p><button class="btn" type="button" onclick="saveQrPackage()">Guardar paquete</button>`);
 }
 async function saveQrPackage(){
  const raw=$('qrOriginal').value,code=$('qrCode').value.trim();if(!code){alert('Indica un código o referencia.');return;}
