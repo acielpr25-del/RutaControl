@@ -26,3 +26,7 @@ El archivo `supabase_schema.sql` contiene una base inicial con aislamiento por e
 
 ## Próxima etapa para producción
 Conectar autenticación Supabase, perfiles y roles, asignación de empresa, Storage privado para evidencias, políticas RLS por rol y sincronización en tiempo real. Validar permisos y pruebas antes de operar comercialmente.
+
+
+## Publicación automática
+El repositorio incluye un flujo de GitHub Actions para publicar la PWA en GitHub Pages al actualizar la rama `main`.
