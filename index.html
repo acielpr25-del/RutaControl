@@ -88,7 +88,7 @@ async function syncPackages(){
  for(const p of legacy){
   const status=['Pendiente','En reparto','Entregado','No entregado'].includes(p.estado)?p.estado:'Pendiente';
   const geo=['pending','ok','not_found'].includes(p.geoStatus)?p.geoStatus:'pending';
-  const row={scanned_by:currentUser.id,transporter_id:role==='admin'?null:currentUser.id,qr_code:String(p.codigo||'QR-'+Date.now()),recipient:p.destinatario||null,address_text:p.direccion||null,qr_raw:String(p.qrRaw||p.codigo||''),status,geo_status:geo,latitude:Number.isFinite(Number(p.lat))?Number(p.lat):null,longitude:Number.isFinite(Number(p.lon))?Number(p.lon):null,map_label:p.mapLabel||null,scanned_at:p.scannedAt||new Date().toISOString()};
+  const row={scanned_by:currentUser.id,transporter_id:role==='admin'?null:currentUser.id,qr_code:String(p.codigo||'QR-'+Date.now()),recipient:p.destinatario||null,address_text:p.direccion||null,qr_raw:String(p.qrRaw||p.codigo||''),status,geo_status:geo,latitude:p.lat!==null&&p.lat!==undefined&&Number.isFinite(Number(p.lat))?Number(p.lat):null,longitude:p.lon!==null&&p.lon!==undefined&&Number.isFinite(Number(p.lon))?Number(p.lon):null,map_label:p.mapLabel||null,scanned_at:p.scannedAt||new Date().toISOString()};
   const {error:insertError}=await sb.from('packages').insert(row);
   if(insertError&&insertError.code!=='23505')console.error('No se pudo migrar un paquete local:',insertError.message);
  }
