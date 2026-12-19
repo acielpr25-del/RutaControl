@@ -296,6 +296,10 @@ const SUPABASE_KEY='sb_publishable_XRye7-IQ-PxibeCkKdqMkg_DbkR8LbX';
 const sb=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
 const $=id=>document.getElementById(id);
 let currentUser=null, role=null, watchId=null, map=null, markerLayer=null, refreshTimer=null, transporterProfiles=[];
+// Puente compartido para las funciones de QR definidas en el script principal.
+window.$=$;window.sb=sb;
+Object.defineProperty(window,'currentUser',{configurable:true,get:()=>currentUser});
+Object.defineProperty(window,'role',{configurable:true,get:()=>role});
 function msg(t){$('authMsg').textContent=t}
 function showAdmin(){document.body.classList.add('authenticated');$('authGate').style.display='none';$('driverPanel').style.display='none';$('tabs').style.display='flex';$('app').style.display='block';}
 function showDriver(){document.body.classList.add('authenticated');$('authGate').style.display='none';document.querySelector('main').style.display='none';$('driverPanel').style.display='block';$('driverWelcome').textContent=currentUser.email||'Cuenta de transportista';$('driverShortName').textContent=(currentUser.user_metadata?.full_name||currentUser.email?.split('@')[0]||'transportista').split(' ')[0];$('gpsPermissionCard').classList.remove('hide');setDriverView('inicio');}
