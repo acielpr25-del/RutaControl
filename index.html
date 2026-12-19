@@ -6,7 +6,7 @@
 <meta name="theme-color" content="#12243a">
 <meta name="description" content="RutaControl - Gestión de transporte tercerizado">
 <link rel="manifest" href="manifest.json">
-<link rel="icon" href="icons/icon-192.png">
+<link rel="icon" href="icon-192.png">
 <title>RutaControl</title>
 <style>
 :root{--navy:#12243a;--blue:#2563eb;--bg:#f3f6fa;--card:#fff;--muted:#64748b;--line:#e2e8f0;--green:#0f9f6e;--orange:#d97706;--red:#dc2626}
@@ -47,7 +47,7 @@ footer{position:fixed;bottom:0;left:0;right:0;background:white;border-top:1px so
 <footer>RutaControl · Prototipo funcional · Datos guardados en este dispositivo</footer>
 <div id="modal" class="modal hide"><div class="modalbox"><div class="row"><h2 id="modalTitle">Nuevo registro</h2><button class="btn secondary small" onclick="closeModal()">Cerrar</button></div><div id="modalBody"></div></div></div>
 <script>
-const KEY='rutacontrol_v1';
+const KEY='rutacontrol_v2';
 const initial={transportistas:[],vehiculos:[],servicios:[],paquetes:[],liquidaciones:[]};
 let db=JSON.parse(localStorage.getItem(KEY)||'null')||initial;
 let page='inicio';
