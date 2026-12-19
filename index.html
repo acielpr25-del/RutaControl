@@ -91,8 +91,8 @@ function render(){
   const rows=db.servicios.map((x,i)=>`<tr><td><b>${esc(x.codigo)}</b><div class="muted">${esc(x.fecha)}</div></td><td>${esc(x.cliente)}</td><td>${esc(x.origen)} → ${esc(x.destino)}</td><td>${esc(x.transportista)}</td><td><span class="pill ${x.estado==='Entregado'?'ok':'wait'}">${esc(x.estado)}</span></td><td>${money(x.tarifa)}</td><td><div class="actions"><button class="btn secondary small" onclick="cycleService(${i})">Cambiar estado</button><button class="btn danger small" onclick="del('servicios',${i})">Eliminar</button></div></td></tr>`).join('');
   el.innerHTML=`<div class="row"><div><h1>Servicios</h1><div class="muted">Asignación y seguimiento de trabajos</div></div><button class="btn" onclick="openForm('servicios')">+ Crear servicio</button></div><div class="card section">${table(['Código / fecha','Cliente','Recorrido','Transportista','Estado','Tarifa','Acciones'],rows||rowEmpty(7))}</div>`;
  } else if(page==='paquetes'){
-  const rows=db.paquetes.map((x,i)=>`<tr><td><b>${esc(x.codigo)}</b></td><td>${esc(x.destinatario)}</td><td>${esc(x.direccion)}</td><td>${esc(x.servicio||'—')}</td><td><span class="pill ${x.estado==='Entregado'?'ok':'wait'}">${esc(x.estado)}</span></td><td><button class="btn secondary small" onclick="cyclePackage(${i})">Cambiar estado</button> <button class="btn danger small" onclick="del('paquetes',${i})">Eliminar</button></td></tr>`).join('');
-  el.innerHTML=`<div class="row"><div><h1>Paquetes</h1><div class="muted">Mercadería y destinatarios</div></div><button class="btn" onclick="openForm('paquetes')">+ Agregar paquete</button></div><div class="card section">${table(['Código','Destinatario','Dirección','Servicio','Estado','Acciones'],rows||rowEmpty(6))}</div>`;
+  const rows=db.paquetes.map((x,i)=>`<tr><td><b>${esc(x.codigo)}</b><div class="muted">${esc(x.qrRaw||'')}</div></td><td>${esc(x.destinatario||'—')}</td><td>${esc(x.direccion||'—')}<div class="muted">${x.geoStatus==='ok'?'Ubicada en mapa':(x.geoStatus==='pending'?'Pendiente de ubicación':'Sin coordenadas')}</div></td><td>${esc(x.servicio||'—')}</td><td><span class="pill ${x.estado==='Entregado'?'ok':'wait'}">${esc(x.estado)}</span></td><td><div class="actions"><button class="btn secondary small" onclick="geocodePackage(${i})">Ubicar</button><button class="btn secondary small" onclick="cyclePackage(${i})">Estado</button><button class="btn danger small" onclick="del('paquetes',${i})">Eliminar</button></div></td></tr>`).join('');
+  el.innerHTML=`<div class="row"><div><h1>Paquetes</h1><div class="muted">Escanea el QR, registra la dirección y ubica cada entrega.</div></div><div class="actions"><button class="btn" onclick="openQrScanner()">▦ Escanear QR</button><button class="btn secondary" onclick="openForm('paquetes')">+ Manual</button></div></div><div class="notice"><b>Flujo de trabajo:</b> escanear → revisar la dirección → ubicar en el mapa. Si el QR solo trae un tracking o enlace, podrás completar la dirección manualmente.</div><div class="card section"><h2>Mapa de entregas</h2><div id="packagesMap" style="height:48vh;min-height:300px;border-radius:12px"></div><p id="packagesMapStatus" class="muted">Los paquetes con coordenadas aparecerán aquí.</p></div><div class="card section">${table(['Código / QR','Destinatario','Dirección / mapa','Servicio','Estado','Acciones'],rows||rowEmpty(6))}</div>`;setTimeout(renderPackagesMap,120);
  } else if(page==='liquidaciones'){
   const rows=db.liquidaciones.map((x,i)=>`<tr><td>${esc(x.transportista)}</td><td>${esc(x.periodo)}</td><td>${money(x.importe)}</td><td><span class="pill ${x.estado==='Pagada'?'ok':'wait'}">${esc(x.estado)}</span></td><td><button class="btn secondary small" onclick="pay(${i})">Marcar pagada</button> <button class="btn danger small" onclick="del('liquidaciones',${i})">Eliminar</button></td></tr>`).join('');
   el.innerHTML=`<div class="row"><div><h1>Liquidaciones</h1><div class="muted">Pagos a transportistas</div></div><button class="btn" onclick="openForm('liquidaciones')">+ Liquidación</button></div><div class="card section">${table(['Transportista','Período','Importe','Estado','Acciones'],rows||rowEmpty(5))}</div>`;
@@ -100,6 +100,42 @@ function render(){
   el.innerHTML=`<h1>Mapa GPS</h1><div class="muted">Última ubicación compartida por cada transportista. Se actualiza automáticamente cada 15 segundos.</div><div class="card section"><div id="gpsMap"></div><div id="gpsList" style="margin-top:12px">Cargando ubicaciones…</div></div>`;
  }
 }
+
+let qrScanner=null, packagesMap=null, packageMarkers=null;
+function openQrScanner(){
+ openModal('Escanear paquete',`<p class="muted">Apunta la cámara al código QR o pega aquí el contenido leído.</p><div id="qrReader" style="width:100%;max-width:440px;margin:10px auto"></div><div class="actions"><button class="btn" type="button" onclick="startQrCamera()">Activar cámara</button><button class="btn secondary" type="button" onclick="stopQrCamera()">Detener cámara</button></div><label>Contenido del QR / código</label><textarea id="qrManual" rows="3" placeholder="El texto o enlace que contiene el QR"></textarea><div class="actions" style="margin-top:12px"><button class="btn" type="button" onclick="useQrText()">Continuar</button></div><p id="qrStatus" class="muted">La cámara solo se activa cuando pulsas el botón.</p>`);
+}
+async function startQrCamera(){
+ if(!window.Html5Qrcode){$('qrStatus').textContent='No se pudo cargar el lector QR. Puedes pegar el contenido manualmente.';return;}
+ try{qrScanner=new Html5Qrcode('qrReader');await qrScanner.start({facingMode:'environment'},{fps:10,qrbox:{width:240,height:180}},async decoded=>{ $('qrManual').value=decoded;await stopQrCamera();$('qrStatus').textContent='Código leído. Pulsa Continuar para revisar los datos.';},()=>{});$('qrStatus').textContent='Cámara activa. Centra el código dentro del recuadro.';}catch(e){$('qrStatus').textContent='No se pudo activar la cámara: '+e.message;}
+}
+async function stopQrCamera(){if(qrScanner){try{if(qrScanner.isScanning)await qrScanner.stop();await qrScanner.clear();}catch(e){}qrScanner=null;}}
+function extractQrAddress(raw){
+ const text=String(raw||'').trim();if(!text)return '';
+ try{const j=JSON.parse(text);for(const k of ['direccion','dirección','address','delivery_address','shipping_address','destination'])if(typeof j[k]==='string')return j[k];}catch(e){}
+ try{const u=new URL(text);for(const k of ['address','direccion','delivery_address','destination']){const v=u.searchParams.get(k);if(v)return v;}}catch(e){}
+ if(/(calle|av\.?|avenida|ruta|camino|pasaje|bulevar|bvar\.?)/i.test(text)&&/\d/.test(text))return text;
+ return '';
+}
+async function useQrText(){
+ const raw=$('qrManual').value.trim();if(!raw){$('qrStatus').textContent='Escanea un código o pega su contenido.';return;}
+ await stopQrCamera();const address=extractQrAddress(raw);closeModal();
+ const code=raw.length>70?raw.slice(0,67)+'…':raw;
+ openModal('Confirmar paquete',`<div class="notice">Revisa los datos antes de guardar. El QR no siempre contiene una dirección.</div><label>Código / referencia</label><input id="qrCode" value="${esc(code)}"><label>Destinatario (opcional)</label><input id="qrRecipient" placeholder="Nombre del destinatario"><label>Dirección de entrega</label><input id="qrAddress" value="${esc(address)}" placeholder="Ej. Av. 18 de Julio 1234, Montevideo"><label>Contenido original del QR</label><textarea id="qrOriginal" rows="3" readonly>${esc(raw)}</textarea><p class="muted">${address?'Se detectó un posible texto de dirección. Confírmalo antes de guardar.':'No se detectó una dirección. Puedes completarla cuando tengas la etiqueta o los datos del envío.'}</p><button class="btn" type="button" onclick="saveQrPackage()">Guardar paquete</button>`);
+}
+function saveQrPackage(){
+ const raw=$('qrOriginal').value,code=$('qrCode').value.trim();if(!code){alert('Indica un código o referencia.');return;}
+ const duplicate=db.paquetes.some(p=>p.qrRaw===raw||p.codigo===code);if(duplicate){alert('Este paquete ya está registrado.');return;}
+ db.paquetes.push({codigo:code,destinatario:$('qrRecipient').value.trim(),direccion:$('qrAddress').value.trim(),qrRaw:raw,estado:'Pendiente',geoStatus:'pending',lat:null,lon:null,scannedAt:new Date().toISOString()});closeModal();save();
+}
+async function geocodePackage(i){
+ const p=db.paquetes[i];if(!p.direccion){const d=prompt('Este QR no proporcionó una dirección. Escribe la dirección completa para ubicar el paquete:');if(!d)return;p.direccion=d;}
+ try{$('packagesMapStatus').textContent='Buscando dirección…';const url='https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&countrycodes=uy&q='+encodeURIComponent(p.direccion+', Uruguay');const r=await fetch(url,{headers:{'Accept-Language':'es'}});if(!r.ok)throw new Error('Servicio de mapas no disponible');const data=await r.json();if(!data.length){p.geoStatus='not_found';save();alert('No se encontró la dirección. Comprueba calle, número y localidad.');return;}p.lat=Number(data[0].lat);p.lon=Number(data[0].lon);p.geoStatus='ok';p.mapLabel=data[0].display_name;save();}catch(e){$('packagesMapStatus').textContent='No se pudo ubicar: '+e.message;alert('No se pudo ubicar la dirección. Intenta nuevamente más tarde.');}
+}
+function renderPackagesMap(){
+ const el=$('packagesMap');if(!el||!window.L)return;if(!packagesMap){packagesMap=L.map(el).setView([-34.9011,-56.1645],11);L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap'}).addTo(packagesMap);packageMarkers=L.layerGroup().addTo(packagesMap);}packageMarkers.clearLayers();const located=db.paquetes.filter(p=>p.geoStatus==='ok'&&Number.isFinite(p.lat)&&Number.isFinite(p.lon));located.forEach(p=>L.marker([p.lat,p.lon]).addTo(packageMarkers).bindPopup('<b>'+esc(p.codigo)+'</b><br>'+esc(p.direccion)));$('packagesMapStatus').textContent=located.length+' de '+db.paquetes.length+' paquetes ubicados. El geocodificador puede requerir confirmar direcciones ambiguas.';if(located.length)packagesMap.fitBounds(located.map(p=>[p.lat,p.lon]),{padding:[25,25],maxZoom:15});setTimeout(()=>packagesMap.invalidateSize(),100);
+}
+
 function del(t,i){if(confirm('¿Eliminar este registro?')){db[t].splice(i,1);save()}}
 function cycleService(i){let a=['Asignado','En curso','Entregado','Incidencia'];let x=db.servicios[i];x.estado=a[(a.indexOf(x.estado)+1)%a.length];save()}
 function cyclePackage(i){let a=['Pendiente','En reparto','Entregado','No entregado'];let x=db.paquetes[i];x.estado=a[(a.indexOf(x.estado)+1)%a.length];save()}
@@ -125,6 +161,7 @@ render();
 if('serviceWorker' in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}));
 </script>
 
+<script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
