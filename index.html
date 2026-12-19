@@ -84,11 +84,17 @@ function save(){localStorage.setItem(KEY,JSON.stringify(db));render()}
 function packageFromRow(p){return {id:p.id,transporterId:p.transporter_id,scannedBy:p.scanned_by,codigo:p.qr_code,destinatario:p.recipient||'',direccion:p.address_text||'',qrRaw:p.qr_raw,estado:p.status,geoStatus:p.geo_status,lat:p.latitude,lon:p.longitude,mapLabel:p.map_label,scannedAt:p.scanned_at};}
 async function syncPackages(){
  if(!currentUser)return;
+ const legacy=db.paquetes.filter(p=>!p.id);
+ for(const p of legacy){
+  const status=['Pendiente','En reparto','Entregado','No entregado'].includes(p.estado)?p.estado:'Pendiente';
+  const geo=['pending','ok','not_found'].includes(p.geoStatus)?p.geoStatus:'pending';
+  const row={scanned_by:currentUser.id,transporter_id:role==='admin'?null:currentUser.id,qr_code:String(p.codigo||'QR-'+Date.now()),recipient:p.destinatario||null,address_text:p.direccion||null,qr_raw:String(p.qrRaw||p.codigo||''),status,geo_status:geo,latitude:Number.isFinite(Number(p.lat))?Number(p.lat):null,longitude:Number.isFinite(Number(p.lon))?Number(p.lon):null,map_label:p.mapLabel||null,scanned_at:p.scannedAt||new Date().toISOString()};
+  const {error:insertError}=await sb.from('packages').insert(row);
+  if(insertError&&insertError.code!=='23505')console.error('No se pudo migrar un paquete local:',insertError.message);
+ }
  const {data,error}=await sb.from('packages').select('id,transporter_id,scanned_by,qr_code,recipient,address_text,qr_raw,status,geo_status,latitude,longitude,map_label,scanned_at').order('scanned_at',{ascending:false});
  if(error){console.error('No se pudieron sincronizar paquetes:',error.message);return false;}
- const remote=(data||[]).map(packageFromRow);
- const legacy=db.paquetes.filter(p=>!p.id);
- db.paquetes=[...remote,...legacy];
+ db.paquetes=(data||[]).map(packageFromRow);
  localStorage.setItem(KEY,JSON.stringify(db));
  if(page==='paquetes')render();
  return true;
