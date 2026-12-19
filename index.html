@@ -71,6 +71,7 @@ function stat(label,num,sub=''){return `<div class="stat"><div class="label">${l
 function table(headers,rows){return `<div class="tablewrap"><table><thead><tr>${headers.map(x=>`<th>${x}</th>`).join('')}</tr></thead><tbody>${rows||''}</tbody></table></div>`}
 function rowEmpty(n){return `<tr><td colspan="${n}" class="empty">Todavía no hay registros.</td></tr>`}
 function render(){
+ if(page==='paquetes'&&packagesMap){packagesMap.remove();packagesMap=null;packageMarkers=null;}
  const el=document.getElementById('app');
  if(page==='inicio'){
   const pending=db.servicios.filter(x=>x.estado!=='Entregado').length;
