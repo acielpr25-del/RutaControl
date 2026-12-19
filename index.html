@@ -50,6 +50,75 @@ label{font-size:12px;font-weight:700;color:#475569;display:block;margin:10px 0 5
 .modalbox{background:white;border-radius:17px;padding:19px;width:min(560px,100%);max-height:90vh;overflow:auto}
 footer{position:fixed;bottom:0;left:0;right:0;background:white;border-top:1px solid var(--line);padding:9px 14px calc(9px + env(safe-area-inset-bottom));text-align:center;color:var(--muted);font-size:11px}
 @media(max-width:700px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.formgrid{grid-template-columns:1fr}main{padding-top:10px}.tabs{top:70px}.stat .num{font-size:22px}}
+
+/* Diseño renovado RutaControl */
+:root{--navy:#10213d;--blue:#315efb;--bg:#f4f7fc;--card:#fff;--muted:#718096;--line:#e6ebf3;--green:#0f9f76;--orange:#e58b28;--red:#dc4c5b}
+html{scroll-behavior:smooth}
+body{background:radial-gradient(ellipse at 10% 0%,#e8efff 0,transparent 34%),var(--bg);color:#17243b;letter-spacing:-.01em}
+header{background:linear-gradient(115deg,#101e38 0%,#173d78 58%,#315efb 130%);padding:15px max(18px,calc((100vw - 1100px)/2));box-shadow:0 8px 28px #10213d24}
+.brand{font-size:21px;letter-spacing:-.04em}.brand-mark{background:#ffffff24}
+.header-sub{letter-spacing:.12em;font-size:10px;font-weight:750;color:#c9d8f7}
+main{padding-top:16px}
+.tabs{gap:8px;padding:12px 2px 16px;scrollbar-width:none;background:linear-gradient(var(--bg) 75%,#f4f7fcdd);backdrop-filter:blur(12px)}
+.tabs::-webkit-scrollbar{display:none}
+.tabs button{border:1px solid #e0e7f1;background:#ffffffc9;color:#52617a;padding:11px 15px;border-radius:13px;font-size:12px;font-weight:750;box-shadow:0 2px 8px #172b4d08;transition:transform .18s,background .18s,box-shadow .18s}
+.tabs button:active,.btn:active,.driver-menu-item:active{transform:scale(.97)}
+.tabs button.active{background:linear-gradient(135deg,#172e55,#315efb);border-color:transparent;color:white;box-shadow:0 7px 18px #315efb38}
+h1{font-size:clamp(23px,4vw,30px);font-weight:850;letter-spacing:-.045em;color:#142541;margin:13px 0 5px}
+h2{font-size:17px;font-weight:800;letter-spacing:-.025em;color:#1c2d4a}
+.grid{gap:11px;margin:17px 0}
+.stat,.card{border:1px solid #e7edf5;border-radius:19px;padding:17px;background:#fff;box-shadow:0 5px 18px #17345b08;transition:box-shadow .2s,border-color .2s,transform .2s}
+.stat:hover,.card:hover{box-shadow:0 10px 26px #17345b10;border-color:#d9e4f5}
+.stat .num{font-size:27px;color:#1c3e7b;letter-spacing:-.04em}
+.stat .label{font-weight:700;letter-spacing:.01em}
+.section{margin:15px 0}
+.btn{background:linear-gradient(135deg,#315efb,#2349d8);border-radius:12px;padding:11px 16px;font-size:13px;box-shadow:0 4px 10px #315efb20;transition:filter .18s,transform .18s,box-shadow .18s}
+.btn:hover{filter:brightness(1.05);box-shadow:0 7px 16px #315efb32}
+.btn.secondary{background:#edf2fa;color:#30435f;box-shadow:none}
+.btn.danger{background:#fff0f1;color:#b83245;box-shadow:none}
+.btn.small{border-radius:10px}
+input,select,textarea{border:1px solid #d9e2ef;border-radius:12px;padding:12px 13px;background:#fbfcff;transition:border-color .18s,box-shadow .18s,background .18s}
+input:focus,select:focus,textarea:focus{outline:0;border-color:#6c8cff;background:white;box-shadow:0 0 0 4px #315efb18}
+label{color:#42536d;font-size:12px;letter-spacing:.01em}
+.notice{background:linear-gradient(120deg,#edf4ff,#f3f6ff);border:1px solid #d8e5ff;color:#284b8c;border-radius:15px;padding:14px 15px}
+.pill{padding:5px 10px;border-radius:99px;letter-spacing:.01em}
+.modal{background:#0c1930a6;backdrop-filter:blur(5px);padding:12px}
+.modalbox{border:1px solid #e8edf5;border-radius:22px;padding:20px;box-shadow:0 24px 80px #07152c45}
+footer{background:#ffffffeb;backdrop-filter:blur(12px);border-color:#e7edf5;font-weight:650;letter-spacing:.02em}
+.driver-top{background:linear-gradient(135deg,#10213d,#214e9e 70%,#4774ff);border-radius:23px;padding:22px;box-shadow:0 12px 28px #1c4a9630}
+.driver-menu{gap:11px}
+.driver-menu-item{border:1px solid #e4eaf4;border-radius:19px;padding:17px 14px;box-shadow:0 5px 16px #1b31500b;transition:transform .18s,border-color .18s,box-shadow .18s}
+.driver-menu-item:hover{transform:translateY(-2px);border-color:#c6d5fa;box-shadow:0 10px 22px #1b315015}
+.driver-menu-item span{display:grid;place-items:center;width:43px;height:43px;border-radius:14px;background:#edf3ff;font-size:23px}
+.driver-menu-item b{font-size:14px;color:#1d3153}
+.driver-menu-item small{line-height:1.4;color:#718096}
+#authGate{padding:18px}
+#authGate .card{border:1px solid #e5ebf4;border-radius:24px;padding:25px;box-shadow:0 16px 45px #18345d12}
+#authGate h1{margin-top:18px}
+#gpsMap,.driver-view-map{border-radius:17px;overflow:hidden}
+.tablewrap{border-radius:13px}
+table{font-size:12px}
+th{letter-spacing:.08em}
+td{color:#33445e}
+.empty{padding:30px 15px}
+button,a{-webkit-tap-highlight-color:transparent}
+button:focus-visible,a:focus-visible{outline:3px solid #86a5ff;outline-offset:3px}
+@media(max-width:700px){
+ header{padding:13px 16px}
+ .header-sub{margin-left:48px}
+ main{padding:8px 12px 105px}
+ .tabs{top:65px;margin:0 -2px;padding:10px 2px 13px}
+ .tabs button{padding:10px 13px}
+ .grid{gap:9px}
+ .stat,.card{border-radius:17px;padding:14px}
+ .stat .num{font-size:23px}
+ .row{align-items:flex-start}
+ .row>.actions{justify-content:flex-end}
+ .driver-top{padding:19px;border-radius:20px}
+ .modalbox{padding:16px;border-radius:19px}
+}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;transition:none!important;animation:none!important}}
+
 </style>
 </head>
 <body>
