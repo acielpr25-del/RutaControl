@@ -96,6 +96,8 @@ function render(){
  } else if(page==='liquidaciones'){
   const rows=db.liquidaciones.map((x,i)=>`<tr><td>${esc(x.transportista)}</td><td>${esc(x.periodo)}</td><td>${money(x.importe)}</td><td><span class="pill ${x.estado==='Pagada'?'ok':'wait'}">${esc(x.estado)}</span></td><td><button class="btn secondary small" onclick="pay(${i})">Marcar pagada</button> <button class="btn danger small" onclick="del('liquidaciones',${i})">Eliminar</button></td></tr>`).join('');
   el.innerHTML=`<div class="row"><div><h1>Liquidaciones</h1><div class="muted">Pagos a transportistas</div></div><button class="btn" onclick="openForm('liquidaciones')">+ Liquidación</button></div><div class="card section">${table(['Transportista','Período','Importe','Estado','Acciones'],rows||rowEmpty(5))}</div>`;
+ } else if(page==='gps'){
+  el.innerHTML=`<h1>Mapa GPS</h1><div class="muted">Última ubicación compartida por cada transportista. Se actualiza automáticamente cada 15 segundos.</div><div class="card section"><div id="gpsMap"></div><div id="gpsList" style="margin-top:12px">Cargando ubicaciones…</div></div>`;
  }
 }
 function del(t,i){if(confirm('¿Eliminar este registro?')){db[t].splice(i,1);save()}}
