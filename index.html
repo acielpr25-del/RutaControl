@@ -140,7 +140,7 @@ function render(){
 
 let qrScanner=null, packagesMap=null, packageMarkers=null;
 function openQrScanner(){
- openModal('Escanear paquete',`<p class="muted">Apunta la cámara al código QR o pega aquí el contenido leído.</p><div id="qrReader" style="width:100%;max-width:440px;margin:10px auto"></div><div class="actions"><button class="btn" type="button" onclick="startQrCamera()">Activar cámara</button><button class="btn secondary" type="button" onclick="stopQrCamera()">Detener cámara</button></div><label>Contenido del QR / código</label><textarea id="qrManual" rows="3" placeholder="El texto o enlace que contiene el QR"></textarea><div class="actions" style="margin-top:12px"><button class="btn" type="button" onclick="useQrText()">Continuar</button></div><p id="qrStatus" class="muted">La cámara solo se activa cuando pulsas el botón.</p>`);
+ openModal('Escanear paquete',`<p class="muted">Apunta la cámara al código QR o pega aquí el contenido leído.</p><div id="qrReader" style="width:100%;max-width:440px;margin:10px auto"></div><div class="actions"><button class="btn" type="button" onclick="startQrCamera()">Activar cámara</button><button class="btn secondary" type="button" onclick="stopQrCamera()">Detener cámara</button></div><label>O leer desde una fotografía</label><input id="qrImageFile" type="file" accept="image/*" capture="environment" onchange="scanQrImage(this.files&&this.files[0])"><label>Contenido del QR / código</label><textarea id="qrManual" rows="3" placeholder="El texto o enlace que contiene el QR"></textarea><div class="actions" style="margin-top:12px"><button class="btn" type="button" onclick="useQrText()">Continuar</button></div><p id="qrStatus" class="muted">La cámara solo se activa cuando pulsas el botón.</p>`);
 }
 async function ensureQrLibrary(){
  if(window.Html5Qrcode)return true;
@@ -154,31 +154,41 @@ async function ensureQrLibrary(){
 }
 async function startQrCamera(){
  const status=$('qrStatus');
- if(!window.isSecureContext){status.textContent='La cámara requiere abrir RutaControl mediante HTTPS. Abre el enlace oficial en Chrome.';return;}
- if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){status.textContent='Este navegador no permite acceder a la cámara. Abre RutaControl en Google Chrome actualizado.';return;}
+ if(!window.isSecureContext){status.textContent='La cámara requiere HTTPS. Abre RutaControl desde su enlace oficial.';return;}
+ if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){status.textContent='Tu navegador no permite usar la cámara. Prueba con Google Chrome actualizado.';return;}
  status.textContent='Preparando lector QR…';
- if(!window.Html5Qrcode){const loaded=await ensureQrLibrary();if(!loaded){status.textContent='No se pudo cargar el lector QR. Comprueba tu conexión e intenta pegar el contenido manualmente.';return;}}
+ if(!window.Html5Qrcode){const loaded=await ensureQrLibrary();if(!loaded){status.textContent='No se pudo cargar el lector QR. Comprueba tu conexión.';return;}}
+ try{
+  await stopQrCamera();
+  const formats=window.Html5QrcodeSupportedFormats?[Html5QrcodeSupportedFormats.QR_CODE]:undefined;
+  qrScanner=new Html5Qrcode('qrReader',{verbose:false,formatsToSupport:formats});
+  const qrBox=(width,height)=>{const size=Math.floor(Math.min(width,height)*0.78);return {width:size,height:size};};
+  await qrScanner.start({facingMode:'environment'},{fps:20,qrbox,disableFlip:false},async decoded=>{
+   $('qrManual').value=decoded;
+   await stopQrCamera();
+   $('qrStatus').textContent='¡QR reconocido! Pulsa Continuar para revisar y guardar el paquete.';
+  },()=>{});
+  status.textContent='Cámara activa. Acerca el QR, evita reflejos y mantenlo dentro del recuadro.';
+ }catch(e){
+  const detail=e&&e.message?e.message:String(e);
+  status.textContent='No se pudo activar la cámara: '+detail+'. Revisa el permiso de cámara de Chrome.';
+  await stopQrCamera();
+ }
+}
+async function scanQrImage(file){
+ if(!file)return;
+ const status=$('qrStatus');
+ if(!window.Html5Qrcode){const loaded=await ensureQrLibrary();if(!loaded){status.textContent='No se pudo cargar el lector de imágenes.';return;}}
  try{
   await stopQrCamera();
   qrScanner=new Html5Qrcode('qrReader',{verbose:false});
-  let cameraConfig={facingMode:'environment'};
-  try{
-   const cameras=await Html5Qrcode.getCameras();
-   if(cameras&&cameras.length){
-    const back=cameras.find(c=>/back|rear|environment|trasera|posterior/i.test(c.label||''))||cameras[cameras.length-1];
-    cameraConfig=back.id;
-   }
-  }catch(cameraError){}
-  await qrScanner.start(cameraConfig,{fps:12,qrbox:{width:250,height:190},aspectRatio:1.333},async decoded=>{
-   $('qrManual').value=decoded;
-   await stopQrCamera();
-   $('qrStatus').textContent='Código leído correctamente. Pulsa Continuar para revisar los datos.';
-  },()=>{});
-  status.textContent='Cámara activa. Centra el código QR dentro del recuadro.';
+  const decoded=await qrScanner.scanFile(file,true);
+  $('qrManual').value=decoded;
+  status.textContent='¡QR reconocido desde la fotografía! Pulsa Continuar.';
+  await qrScanner.clear();qrScanner=null;
  }catch(e){
-  const detail=e&&e.message?e.message:String(e);
-  status.textContent='No se pudo activar la cámara: '+detail+'. Verifica el permiso de cámara de Chrome y vuelve a pulsar Activar cámara.';
-  await stopQrCamera();
+  status.textContent='No se pudo leer el QR de esa imagen. Prueba con una foto más nítida, completa y sin reflejos.';
+  if(qrScanner){try{await qrScanner.clear();}catch(x){}qrScanner=null;}
  }
 }
 async function stopQrCamera(){if(qrScanner){try{if(qrScanner.isScanning)await qrScanner.stop();await qrScanner.clear();}catch(e){}qrScanner=null;}}
