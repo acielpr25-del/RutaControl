@@ -1,1 +1,1 @@
-{"name":"RutaControl","short_name":"RutaControl","start_url":"./","display":"standalone","background_color":"#f3f6fa","theme_color":"#0756c9","description":"Gestión de transporte tercerizado","icons":[{"src":"icon.svg","sizes":"any","type":"image/svg+xml","purpose":"any maskable"}]}
+{"name":"RutaControl","short_name":"RutaControl","start_url":"./","display":"standalone","background_color":"#f4f7fc","theme_color":"#173d78","description":"Gestión de transporte tercerizado","icons":[{"src":"icon.svg","sizes":"any","type":"image/svg+xml","purpose":"any maskable"}]}
