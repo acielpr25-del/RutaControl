@@ -144,34 +144,76 @@ function openQrScanner(){
 }
 async function ensureQrLibrary(){
  if(window.Html5Qrcode)return true;
- return await new Promise(resolve=>{
-  const script=document.createElement('script');
-  script.src='https://cdn.jsdelivr.net/npm/html5-qrcode@2.3.8/html5-qrcode.min.js';
-  script.onload=()=>resolve(!!window.Html5Qrcode);
-  script.onerror=()=>resolve(false);
-  document.head.appendChild(script);
- });
+ const sources=[
+  'https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js',
+  'https://cdn.jsdelivr.net/npm/html5-qrcode@2.3.8/html5-qrcode.min.js'
+ ];
+ for(const src of sources){
+  const ok=await new Promise(resolve=>{
+   const script=document.createElement('script');
+   script.src=src;script.async=true;
+   script.onload=()=>resolve(!!window.Html5Qrcode);
+   script.onerror=()=>resolve(false);
+   document.head.appendChild(script);
+  });
+  if(ok)return true;
+ }
+ return false;
 }
 async function startQrCamera(){
  const status=$('qrStatus');
- if(!window.isSecureContext){status.textContent='La cámara requiere HTTPS. Abre RutaControl desde su enlace oficial.';return;}
- if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){status.textContent='Tu navegador no permite usar la cámara. Prueba con Google Chrome actualizado.';return;}
- status.textContent='Preparando lector QR…';
- if(!window.Html5Qrcode){const loaded=await ensureQrLibrary();if(!loaded){status.textContent='No se pudo cargar el lector QR. Comprueba tu conexión.';return;}}
+ const reader=$('qrReader');
+ if(!status||!reader)return;
+ if(!window.isSecureContext){status.textContent='La cámara necesita una conexión segura. Abre https://acielpr25-del.github.io/RutaControl/ en Chrome.';return;}
+ if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){status.textContent='Este navegador no ofrece acceso a la cámara. Abre el enlace con Google Chrome, no desde el navegador interno de otra aplicación.';return;}
+ status.textContent='Solicitando permiso para usar la cámara…';
+ let permissionStream=null;
+ try{
+  permissionStream=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{ideal:'environment'}}});
+  permissionStream.getTracks().forEach(track=>track.stop());
+  permissionStream=null;
+ }catch(e){
+  const name=e&&e.name?e.name:'';
+  if(name==='NotAllowedError'||name==='PermissionDeniedError'){
+   status.textContent='Permiso denegado. En Android: Ajustes > Aplicaciones > Chrome > Permisos > Cámara > Permitir. Luego vuelve a intentarlo.';
+  }else if(name==='NotFoundError'||name==='DevicesNotFoundError'){
+   status.textContent='No se encontró una cámara disponible en este dispositivo.';
+  }else if(name==='NotReadableError'||name==='TrackStartError'){
+   status.textContent='La cámara está ocupada por otra aplicación. Cierra Cámara, WhatsApp u otras apps que la estén usando.';
+  }else{
+   status.textContent='Android no pudo abrir la cámara ('+(e&&e.message?e.message:name||'error desconocido')+'). Revisa los permisos y vuelve a intentar.';
+  }
+  return;
+ }
+ status.textContent='Permiso concedido. Preparando el lector QR…';
+ if(!window.Html5Qrcode){
+  const loaded=await ensureQrLibrary();
+  if(!loaded){status.textContent='No se pudo descargar el lector QR. Comprueba la conexión a Internet y vuelve a pulsar Activar cámara.';return;}
+ }
  try{
   await stopQrCamera();
   const formats=window.Html5QrcodeSupportedFormats?[Html5QrcodeSupportedFormats.QR_CODE]:undefined;
   qrScanner=new Html5Qrcode('qrReader',{verbose:false,formatsToSupport:formats});
-  const qrBox=(width,height)=>{const size=Math.floor(Math.min(width,height)*0.78);return {width:size,height:size};};
-  await qrScanner.start({facingMode:'environment'},{fps:20,qrbox,disableFlip:false},async decoded=>{
+  const cameras=await Html5Qrcode.getCameras();
+  if(!cameras||!cameras.length)throw new Error('Android no detectó cámaras disponibles');
+  const backCamera=cameras.find(c=>/back|rear|environment|trasera|posterior/i.test(c.label||''))||cameras[cameras.length-1];
+  const config={fps:15,qrbox:(width,height)=>{const size=Math.max(180,Math.floor(Math.min(width,height)*0.82));return {width:Math.min(size,width),height:Math.min(size,height)};},disableFlip:false};
+  const onSuccess=async decoded=>{
    $('qrManual').value=decoded;
    await stopQrCamera();
    $('qrStatus').textContent='¡QR reconocido! Pulsa Continuar para revisar y guardar el paquete.';
-  },()=>{});
-  status.textContent='Cámara activa. Acerca el QR, evita reflejos y mantenlo dentro del recuadro.';
+  };
+  try{
+   await qrScanner.start(backCamera.id,config,onSuccess,()=>{});
+  }catch(firstError){
+   await stopQrCamera();
+   qrScanner=new Html5Qrcode('qrReader',{verbose:false,formatsToSupport:formats});
+   await qrScanner.start({facingMode:'environment'},config,onSuccess,()=>{});
+  }
+  status.textContent='Cámara activa. Apunta al QR y mantenlo dentro del recuadro.';
  }catch(e){
   const detail=e&&e.message?e.message:String(e);
-  status.textContent='No se pudo activar la cámara: '+detail+'. Revisa el permiso de cámara de Chrome.';
+  status.textContent='No se pudo iniciar el lector: '+detail+'. Cierra otras aplicaciones que usen la cámara e inténtalo otra vez.';
   await stopQrCamera();
  }
 }
